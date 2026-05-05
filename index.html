@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Webbing Chart Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0D1117;--surface:#161B22;--surface2:#21262D;
+  --border:#30363D;--ink:#E6EDF3;--ink-soft:#8B949E;
+  --accent:#F78166;--green:#56D364;--shadow:0 8px 32px rgba(0,0,0,0.4);
+}
+body{
+  font-family:'Outfit',sans-serif;background:var(--bg);color:var(--ink);
+  min-height:100vh;display:flex;flex-direction:column;align-items:center;
+}
+body::before{
+  content:'';position:fixed;inset:0;
+  background-image:linear-gradient(rgba(48,54,61,0.35) 1px,transparent 1px),linear-gradient(90deg,rgba(48,54,61,0.35) 1px,transparent 1px);
+  background-size:40px 40px;pointer-events:none;z-index:0;
+}
+.wrap{
+  position:relative;z-index:1;width:100%;max-width:560px;
+  padding:3rem 1.5rem 4rem;display:flex;flex-direction:column;
+  align-items:center;gap:2.5rem;
+}
+.site-header{text-align:center}
+.rings-icon{width:56px;height:56px;margin:0 auto 1.25rem}
+.rings-icon svg{width:56px;height:56px}
+h1{
+  font-family:'Playfair Display',serif;font-size:2rem;
+  letter-spacing:-0.03em;line-height:1.15;margin-bottom:0.75rem;
+}
+h1 em{color:var(--accent);font-style:italic}
+.desc{font-size:0.92rem;color:var(--ink-soft);line-height:1.75;font-weight:300;max-width:440px;margin:0 auto}
+.card{
+  width:100%;background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;overflow:hidden;box-shadow:var(--shadow);
+}
+.card-head{
+  padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);
+  background:var(--surface2);display:flex;align-items:center;gap:0.6rem;
+}
+.card-head h2{font-size:0.95rem;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot-r{background:#FF5F57}.dot-y{background:#FEBC2E}.dot-g{background:#28C840}
+.card-body{padding:1.5rem}
+.dropzone{
+  border:2px dashed var(--border);border-radius:12px;padding:2.5rem 1.5rem;
+  text-align:center;cursor:pointer;transition:all 0.2s ease;
+  position:relative;background:rgba(13,17,23,0.6);
+}
+.dropzone:hover,.dropzone.over{border-color:var(--accent);background:rgba(247,129,102,0.05)}
+.dropzone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{
+  width:48px;height:48px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:10px;display:flex;align-items:center;justify-content:center;
+  margin:0 auto 1rem;transition:all 0.2s;
+}
+.dropzone:hover .dz-icon,.dropzone.over .dz-icon{background:rgba(247,129,102,0.1);border-color:var(--accent)}
+.dz-icon svg{width:22px;height:22px;color:var(--ink-soft)}
+.dropzone:hover .dz-icon svg,.dropzone.over .dz-icon svg{color:var(--accent)}
+.dropzone h3{font-size:0.88rem;font-weight:600;margin-bottom:0.3rem}
+.dropzone p{font-size:0.76rem;color:var(--ink-soft)}
+.dropzone p b{color:var(--accent)}
+.file-chip{
+  display:none;align-items:center;gap:0.7rem;
+  background:rgba(86,211,100,0.08);border:1px solid rgba(86,211,100,0.25);
+  border-radius:8px;padding:0.8rem 1rem;margin-top:1rem;
+}
+.file-chip.show{display:flex}
+.file-chip svg{color:var(--green);width:16px;height:16px;flex-shrink:0}
+.chip-name{font-size:0.82rem;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip-remove{background:none;border:none;cursor:pointer;color:var(--ink-soft);font-size:0.95rem;padding:0 0.2rem;transition:color 0.15s}
+.chip-remove:hover{color:var(--accent)}
+.btn-gen{
+  width:100%;margin-top:1.25rem;padding:0.9rem;
+  background:linear-gradient(135deg,var(--accent),#E05C42);
+  color:white;border:none;border-radius:10px;
+  font-family:'Outfit',sans-serif;font-size:0.9rem;font-weight:600;
+  cursor:pointer;letter-spacing:0.02em;
+  display:flex;align-items:center;justify-content:center;gap:0.55rem;
+  transition:all 0.2s ease;box-shadow:0 4px 16px rgba(247,129,102,0.2);
+}
+.btn-gen:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 24px rgba(247,129,102,0.4)}
+.btn-gen:disabled{opacity:0.35;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-gen svg{width:17px;height:17px}
+#prog{display:none;margin-top:1.25rem}
+.prog-steps{display:flex;flex-direction:column;gap:0.45rem;margin-bottom:0.875rem}
+.prog-step{display:flex;align-items:center;gap:0.65rem;font-size:0.76rem;color:var(--ink-soft);transition:color 0.3s}
+.prog-step.active{color:var(--ink)}.prog-step.done{color:var(--green)}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--border);flex-shrink:0;transition:all 0.3s}
+.prog-step.active .pdot{background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.prog-step.done .pdot{background:var(--green)}
+.prog-bar-wrap{height:3px;background:var(--border);border-radius:100px;overflow:hidden}
+.prog-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#D2A679,var(--accent));border-radius:100px;transition:width 0.5s ease}
+#err{
+  display:none;margin-top:1.25rem;background:rgba(248,81,73,0.08);
+  border:1px solid rgba(248,81,73,0.25);border-radius:8px;
+  padding:0.875rem 1rem;font-size:0.8rem;color:#F85149;line-height:1.5;
+}
+#result{display:none;margin-top:1.25rem}
+.divider{height:1px;background:var(--border);margin:1.25rem 0}
+.result-label{font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink-soft);font-weight:600;margin-bottom:0.75rem}
+.result-img-wrap{border-radius:8px;overflow:hidden;border:1px solid var(--border);background:var(--surface2);margin-bottom:1rem}
+.result-img-wrap img{width:100%;display:block}
+.btn-dl{
+  width:100%;padding:0.85rem;background:transparent;
+  border:1.5px solid var(--accent);color:var(--accent);border-radius:10px;
+  font-family:'Outfit',sans-serif;font-size:0.88rem;font-weight:600;
+  cursor:pointer;text-decoration:none;
+  display:flex;align-items:center;justify-content:center;gap:0.55rem;transition:all 0.2s;
+}
+.btn-dl:hover{background:var(--accent);color:white}
+.btn-dl svg{width:17px;height:17px}
+footer{
+  position:relative;z-index:1;text-align:center;padding:1.25rem;
+  font-size:0.7rem;color:var(--ink-soft);border-top:1px solid var(--border);width:100%;
+}
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <div class="site-header">
+    <div class="rings-icon">
+      <svg viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="28" cy="28" r="26" stroke="#F78166" stroke-width="1.5" fill="none" opacity="0.3"/>
+        <circle cx="28" cy="28" r="20" stroke="#D2A679" stroke-width="1.5" fill="none" opacity="0.5"/>
+        <circle cx="28" cy="28" r="13" stroke="#F78166" stroke-width="1.5" fill="none" opacity="0.7"/>
+        <circle cx="28" cy="28" r="7"  stroke="#D2A679" stroke-width="1.5" fill="none" opacity="0.9"/>
+        <circle cx="28" cy="28" r="3"  fill="#F78166"/>
+      </svg>
+    </div>
+    <h1>Webbing Chart <em>Generator</em></h1>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+      <h2>Generate Chart</h2>
+    </div>
+    <div class="card-body">
+
+      <div class="dropzone" id="dz">
+        <input type="file" id="fileInput" accept=".xlsx,.xls"/>
+        <div class="dz-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M12 16V4m0 0L8 8m4-4l4 4M20 16v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2"/>
+          </svg>
+        </div>
+        <h3>Drag & drop file Excel</h3>
+        <p>atau <b>klik untuk pilih file</b></p>
+        <p style="margin-top:.3rem">Mendukung .xlsx · .xls</p>
+      </div>
+
+      <div class="file-chip" id="chip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span class="chip-name" id="chipName">file.xlsx</span>
+        <button class="chip-remove" id="chipRemove">✕</button>
+      </div>
+
+      <button class="btn-gen" id="btnGen" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        Generate Chart
+      </button>
+
+      <div id="prog">
+        <div class="prog-steps">
+          <div class="prog-step" id="ps1"><div class="pdot"></div>Membaca file Excel...</div>
+          <div class="prog-step" id="ps2"><div class="pdot"></div>Mengambil warna sel...</div>
+          <div class="prog-step" id="ps3"><div class="pdot"></div>Menghitung ukuran grafik...</div>
+          <div class="prog-step" id="ps4"><div class="pdot"></div>Menggambar ring...</div>
+          <div class="prog-step" id="ps5"><div class="pdot"></div>Menyiapkan hasil...</div>
+        </div>
+        <div class="prog-bar-wrap"><div class="prog-bar-fill" id="progFill"></div></div>
+      </div>
+
+      <div id="err"></div>
+
+      <div id="result">
+        <div class="divider"></div>
+        <p class="result-label">✦ Hasil Preview</p>
+        <div class="result-img-wrap"><img id="resultImg" src="" alt="Webbing Chart"/></div>
+        <a class="btn-dl" id="btnDl" href="#" download="webbing_chart.png">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 16V4M8 12l4 4 4-4M20 16v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2"/>
+          </svg>
+          Download PNG Resolusi Tinggi
+        </a>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<footer>
+  Berjalan 100% di browser · Data tidak dikirim ke server ·
+  <a href="https://github.com/YOUR_USERNAME/webbing-chart" target="_blank">GitHub</a>
+</footer>
+
+<canvas id="canvas" style="display:none"></canvas>
+
+<script>
+const dz=document.getElementById('dz'),fileInput=document.getElementById('fileInput');
+const chip=document.getElementById('chip'),chipName=document.getElementById('chipName');
+const chipRemove=document.getElementById('chipRemove'),btnGen=document.getElementById('btnGen');
+const progEl=document.getElementById('prog'),progFill=document.getElementById('progFill');
+const errEl=document.getElementById('err'),resultEl=document.getElementById('result');
+const resultImg=document.getElementById('resultImg'),btnDl=document.getElementById('btnDl');
+const canvas=document.getElementById('canvas');
+let selectedFile=null;
+
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('over');if(e.dataTransfer.files[0])setFile(e.dataTransfer.files[0])});
+fileInput.addEventListener('change',()=>{if(fileInput.files[0])setFile(fileInput.files[0])});
+chipRemove.addEventListener('click',clearFile);
+
+function setFile(f){selectedFile=f;chipName.textContent=f.name;chip.classList.add('show');btnGen.disabled=false;hide(errEl);hide(resultEl);hide(progEl)}
+function clearFile(){selectedFile=null;fileInput.value='';chip.classList.remove('show');btnGen.disabled=true;hide(errEl);hide(resultEl);hide(progEl)}
+function hide(el){el.style.display='none'}
+function show(el){el.style.display='block'}
+function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+
+function setStep(n,pct){
+  for(let i=1;i<=5;i++){
+    const s=document.getElementById('ps'+i);
+    s.className='prog-step'+(i<n?' done':i===n?' active':'');
+  }
+  progFill.style.width=pct+'%';
+}
+
+// Baca warna sel dari SheetJS - cek semua kemungkinan lokasi properti
+function getCellColor(cell){
+  try{
+    if(!cell||!cell.s) return '#FFFFFF';
+    const s=cell.s;
+    if(s.fgColor&&s.fgColor.rgb) return '#'+s.fgColor.rgb.slice(-6);
+    if(s.bgColor&&s.bgColor.rgb) return '#'+s.bgColor.rgb.slice(-6);
+    if(s.fill){
+      if(s.fill.fgColor&&s.fill.fgColor.rgb) return '#'+s.fill.fgColor.rgb.slice(-6);
+      if(s.fill.bgColor&&s.fill.bgColor.rgb) return '#'+s.fill.bgColor.rgb.slice(-6);
+      if(s.fill.patternFill){
+        const pf=s.fill.patternFill;
+        if(pf.fgColor&&pf.fgColor.rgb) return '#'+pf.fgColor.rgb.slice(-6);
+      }
+    }
+    return '#FFFFFF';
+  }catch(e){return '#FFFFFF'}
+}
+
+async function readExcel(file){
+  return new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const data=new Uint8Array(e.target.result);
+        const wb=XLSX.read(data,{type:'array',cellStyles:true,cellNF:false,cellHTML:false});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        if(!ws||!ws['!ref']){reject(new Error('Sheet kosong'));return}
+
+        const range=XLSX.utils.decode_range(ws['!ref']);
+        const allData=[],allColors=[];
+
+        for(let r=range.s.r;r<=range.e.r;r++){
+          const rowVals=[],rowColors=[];
+          let hasVal=false;
+          for(let c=range.s.c;c<=range.e.c;c++){
+            const addr=XLSX.utils.encode_cell({r,c});
+            const cell=ws[addr];
+            const val=cell?String(cell.v??'').trim():'';
+            rowVals.push(val);
+            rowColors.push(getCellColor(cell));
+            if(val&&val!='.')hasVal=true;
+          }
+          if(hasVal){allData.push(rowVals);allColors.push(rowColors)}
+        }
+
+        if(allData.length===0){reject(new Error('File Excel kosong'));return}
+
+        // SECTORS = jumlah kolom berisi nilai di baris pertama
+        let SECTORS=0;
+        for(let c=0;c<allData[0].length;c++){
+          if(allData[0][c]&&allData[0][c]!='.')SECTORS=c+1;
+        }
+        if(SECTORS===0){reject(new Error('Tidak ada kolom kategori'));return}
+
+        resolve({
+          allData:  allData.map(r=>r.slice(0,SECTORS)),
+          allColors:allColors.map(r=>r.slice(0,SECTORS)),
+          SECTORS
+        });
+      }catch(ex){reject(new Error('Gagal membaca file: '+ex.message))}
+    };
+    reader.onerror=()=>reject(new Error('Gagal membaca file'));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+function drawChart(allData,allColors,SECTORS){
+  const LAYERS=allData.length;
+  const SIZE=12000;
+  const PADDING=SIZE*0.015;           // 1.5% padding tiap sisi
+  const availR=(SIZE/2)-PADDING;      // radius maks yg boleh dipakai
+
+  // Bagi radius: 38% lubang tengah, 62% untuk semua ring
+  const R0=availR*0.25;               // radius ring terdalam (dalam)
+  const THICKNESS=(availR*0.62)/LAYERS; // ketebalan tiap ring, otomatis menyesuaikan jumlah layer
+
+  const CX=SIZE/2,CY=SIZE/2;
+  canvas.width=SIZE;canvas.height=SIZE;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#FFFFFF';
+  ctx.fillRect(0,0,SIZE,SIZE);
+
+  const sliceAngle=(Math.PI*2)/SECTORS;
+  const startAngle=-Math.PI/2;
+
+  for(let i=0;i<LAYERS;i++){
+    const innerR=R0+i*THICKNESS;
+    const outerR=innerR+THICKNESS;
+    const midR=(innerR+outerR)/2;
+
+    // Balik kolom agar urutan arah sesuai
+    const dataRow=[...allData[i]].reverse();
+    const colorRow=[...allColors[i]].reverse();
+
+    for(let j=0;j<SECTORS;j++){
+      const a1=startAngle+j*sliceAngle;
+      const a2=a1+sliceAngle;
+
+      // Gambar wedge
+      ctx.beginPath();
+      ctx.arc(CX,CY,outerR,a1,a2);
+      ctx.arc(CX,CY,innerR,a2,a1,true);
+      ctx.closePath();
+
+      let fillColor=colorRow[j]||'#FFFFFF';
+      if(fillColor.toUpperCase()==='#FFFFFF'||fillColor.toUpperCase()==='#FFFFFFFF') fillColor='#F5F5F5';
+      ctx.fillStyle=fillColor;
+      ctx.fill();
+      ctx.strokeStyle='#000000';
+      ctx.lineWidth=0.8;
+      ctx.stroke();
+
+      // Teks
+      const text=dataRow[j]||'';
+      if(!text||text==='undefined'||text==='null') continue;
+
+      const angMid=(a1+a2)/2;
+      const tx=CX+midR*Math.cos(angMid);
+      const ty=CY+midR*Math.sin(angMid);
+
+      // Font size adaptif: muat di dalam ring dan tidak melebihi panjang wedge
+      const ringH=THICKNESS*0.50;
+      const arcLen=midR*sliceAngle*0.82;
+      const byArc=arcLen/Math.max(text.length,1)*1.35;
+      const fontSize=Math.max(7,Math.min(ringH,byArc));
+
+      ctx.save();
+      ctx.translate(tx,ty);
+      let rot=angMid+Math.PI/2;
+      ctx.rotate(rot);
+      ctx.font=`600 ${fontSize}px 'Outfit', sans-serif`;
+      ctx.fillStyle='#000000';
+      ctx.textAlign='center';
+      ctx.textBaseline='middle';
+      ctx.fillText(text,0,0);
+      ctx.restore();
+    }
+  }
+}
+
+btnGen.addEventListener('click',async()=>{
+  if(!selectedFile)return;
+  hide(errEl);hide(resultEl);
+  progEl.style.display='block';
+  btnGen.disabled=true;
+  setStep(1,8);
+
+  try{
+    await delay(150);
+    setStep(2,25);
+    const{allData,allColors,SECTORS}=await readExcel(selectedFile);
+    setStep(3,50);
+    await delay(200);
+    setStep(4,72);
+    await delay(100);
+    drawChart(allData,allColors,SECTORS);
+    setStep(5,92);
+    await delay(300);
+    const dataUrl=canvas.toDataURL('image/png');
+    resultImg.src=dataUrl;
+    btnDl.href=dataUrl;
+    progFill.style.width='100%';
+    await delay(300);
+    hide(progEl);show(resultEl);
+  }catch(ex){
+    hide(progEl);
+    errEl.innerHTML='⚠️ '+ex.message;
+    show(errEl);
+  }finally{
+    btnGen.disabled=false;
+  }
+});
+</script>
+</body>
+</html>
